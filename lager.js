@@ -50,11 +50,28 @@ ${BAS}#lista=Titel&moment=Rubrik&mall=Mall&vara=Namn&antal=2%20st&pris=20&info=K
 
 - lista: titeln jag ber om. Först, en gång.
 - moment: rubrik, till exempel Ica, Amazon eller Städa. Gäller alla varor efter den, tills nästa moment.
-- mall: direkt efter varje moment. En av: Inköpslista, Önskelista, Matlista, Packlista, Att göra, Städlista, Plocklista, Kontrollista, Slänglista, Fotolista, Prislista, Inköpsrunda, Checklista.
+- mall: direkt efter varje moment. Välj den som passar uppgiften (samma lista kan ha flera moment och mallar):
+  Inköpslista – varor att köpa (bild, antal, pris).
+  Önskelista – önskemål och produktförslag (bild, pris).
+  Matlista – maträtter eller måltidsplan (bild, info).
+  Packlista – saker att packa (bild, antal).
+  Att göra – vardagsuppgifter (bild, info).
+  Städlista – städuppgifter (bild, info).
+  Plocklista – plocka varor (bild, plats, köpare, info).
+  Kontrollista – inventera eller kontrollera (bild, plats, info).
+  Slänglista – saker att kassera (bild, plats, inköpspris när känt).
+  Fotolista – saker att fotografera (bild, plats, info).
+  Prislista – prisgranskning (bild, plats, pris, info).
+  Inköpsrunda – söka och jämföra inköp (bild, pris, info).
+  Checklista – övriga avprickningsbara uppgifter (bild, info).
 - vara: namnet på saken eller uppgiften. Varje vara börjar en ny ruta.
 - Titelstil: ${style==="clean"?"Clean – få ord, skriv bara tydlig produkttyp (t.ex. Skor); lägg endast till den minsta nödvändiga skillnaden om flera varor annars blir identiska. Flytta fakta till info/antal/plats när de behövs.":style==="medium"?"Medium – märke och tydlig produkttyp (t.ex. Haglöfs skor), lägg bara till nödvändig modell/variant för att skilja varor åt. Resten i info/antal/plats.":"Full – behåll den faktiska fullständiga produkttiteln, utan påhittade detaljer."} Ändra aldrig länkformatet.
-- Efter varje vara: antal, pris (siffror), plats och info när de finns. Sätt lank till den faktiska direkta HTTPS-länken till exakt samma produkt eller annons, när den är verifierad. Inte en kategori, söksida eller liknande produkt. Knyt länken till rätt vara och utelämna den om du inte har en säker länk.
+- Efter varje vara, före nästa vara: antal = mängd/antal och enhet; pris = verifierat pris i SEK, bara siffror med eventuell decimal; plats = faktisk plats/lagerreferens; info = kort relevanta fakta, modell/variant eller tid; kopare = köparuppgift när användaren själv vill ha den. Utelämna okända eller irrelevanta fält. För Slänglista: lägg känt inköpspris i info (länkformatet har inget separat inköpsprisfält). Sätt lank till den faktiska direkta HTTPS-länken till exakt samma produkt eller annons, när den är verifierad. Inte en kategori, söksida eller liknande produkt. Knyt länken till rätt vara och utelämna den om du inte har en säker länk.
 - bild: alltid med. Använd en verifierad verklig direkt HTTPS-adress till en liten bildfil/miniatyrbild från exakt samma produkt eller annons, följd av %20 och en emoji. Aldrig en generisk, liknande eller uppdiktad produktbild eller URL. Om du inte kan verifiera att bilden föreställer just varan, använd endast en passande emoji. Placera bild och lank efter den vara de hör till, före nästa vara.
+
+Du är agenten som gör arbetet och letar fakta; VisuAList visar resultatet så att jag kan bocka av eller välja bort kort. Appen hämtar inte själv produktdata. Vid inköp, t.ex. köttfärs, sök den specifika varan hos vald eller relevant verklig butik (ICA, Willys, Lidl m.fl.) enligt mina kända preferenser och ort. Gruppera moment per butik vid behov. Använd faktisk förpackning/variant, aktuell verifierad prisuppgift, exakt produktsida och direkt thumbnail från just samma produkt på butikens egen sida när de finns. Utelämna pris och/eller länk om det inte går att verifiera; använd emoji om bilden inte går att verifiera. Gissa aldrig. Fråga bara när det behövs.
+
+Exempel på struktur (värden ska kodas som ovan): inköp = moment Butik, mall Inköpslista, vara Produkt, antal Mängd, pris känt pris, lank exakt produktsida, bild exakt thumbnail eller emoji. Plock = moment Hylla, mall Plocklista, vara Produkt, plats lagerreferens, info relevant variant, bild bild eller emoji. Att göra = moment Vardag, mall Att göra, vara Uppgift, info tid eller plats, bild emoji. Förslag = moment Presentidéer, mall Önskelista, en vara per idé, pris/lank/bild när verifierade. Inga extra statusfält: appen hanterar bock och rött X.
 
 När jag ber om förslag: gör varje förslag till en separat vara med sin egen korrekta lank och bild när de finns. Välj lämplig befintlig mall så att jag kan välja bort enskilda kort.
 
