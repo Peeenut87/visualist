@@ -20,8 +20,8 @@ const nrm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9åäöéü]+/g,' ').tr
 const lidOf=i=>String(i.lid||(String(i.url||'').match(/tradera\.com\/(?:[a-z]{2}\/)?item\/(?:\d+\/)?(\d{6,})/)||[])[1]||'');
 const libOf=i=>LIB.lid.get(lidOf(i))||LIB.sku.get(i.sku||(String(i.info||'').match(/P-\d{6}/)||[])[0])||LIB.t.get(nrm(i.t))||null;
 function setLib(docs){bibRows=docs.map(d=>d.data());Object.values(LIB).forEach(m=>m.clear());for(const d of docs){const v=d.data();JSON.parse(v.rows||'[]').forEach(([lid,sku,t,ref],n)=>{const x={url:v.url,cols:v.cols,rows:v.nrows,si:n,ref,lid};LIB.lid.set(String(lid),x);if(sku)LIB.sku.set(sku,x);LIB.t.set(nrm(t),x)})}}
-const MALL0=[['Inköpslista','I korgen','Finns inte','Bild, Antal, Pris'],['Önskelista','Köpt','Inte nu','Bild, Pris'],['Matlista','Lagad','Byt rätt','Bild, Info'],['Packlista','Packad','Behövs inte','Bild, Antal'],['Att göra','Klar','Skjut upp','Bild, Info'],['Städlista','Städat','Hoppa över','Bild, Info'],['Plocklista','Klar','Hittas inte','Bild, Plats, Köpare, Info'],['Kontrollista','Kontrollerad','Åtgärda','Bild, Plats, Info'],['Slänglista','Slängd','Behåll','Bild, Plats, Inköpspris'],['Fotolista','Fotad','Fattas något','Bild, Plats, Info'],['Prislista','Priset ändrat','Låt vara','Bild, Plats, Pris, Info'],['Inköpsrunda','Köpt','För dyrt','Bild, Pris, Info'],['Checklista','Klar','Hoppa över','Bild, Info']],MALL=new Map();let mallRows=MALL0;
-function setMall(rows){if(!rows?.length)return;mallRows=rows;MALL.clear();for(const[n,d,k,f]of rows)if(n)MALL.set(nrm(n),{done:d||'Klar',skip:k||'Hoppa över',show:new Set(String(f||'').split(',').map(nrm).filter(Boolean))})}
+const MALL0=[['Inköpslista','I korgen','Finns inte','Bild, Antal, Pris'],['Önskelista','Köpt','Inte nu','Bild, Pris'],['Matlista','Lagad','Byt rätt','Bild, Info'],['Packlista','Packad','Behövs inte','Bild, Antal'],['Att göra','Klar','Skjut upp','Bild, Info'],['Städlista','Städat','Hoppa över','Bild, Info'],['Plocklista','Klar','Hittas inte','Bild, Plats, Köpare, Info'],['Kontrollista','Kontrollerad','Åtgärda','Bild, Plats, Info'],['Slänglista','Slängd','Behåll','Bild, Plats, Inköpspris'],['Fotolista','Fotad','Fattas något','Bild, Plats, Info'],['Prislista','Priset ändrat','Låt vara','Bild, Plats, Pris, Info'],['Inköpsrunda','Köpt','För dyrt','Bild, Pris, Info'],['Checklista','Klar','Hoppa över','Bild, Info'],['Förslag','Vald','Inte nu','Bild, Pris, Info'],['Dagsplan','Klar','Hoppa över','Bild, Info']],MALL=new Map();let mallRows=MALL0;
+function setMall(rows){if(!rows?.length)return;mallRows=[...rows,...MALL0.filter(x=>['Förslag','Dagsplan'].includes(x[0])&&!rows.some(y=>nrm(y[0])===nrm(x[0])))];MALL.clear();for(const[n,d,k,f]of mallRows)if(n)MALL.set(nrm(n),{done:d||'Klar',skip:k||'Hoppa över',show:new Set(String(f||'').split(',').map(nrm).filter(Boolean))})}
 const tmpl=i=>MALL.get(nrm(i.m))||MALL.get(nrm(i.g))||MALL.get(nrm(list()?.title))||null;
 const today=()=>new Date().toLocaleDateString('sv-SE'),locDay=t=>t?new Date(t).toLocaleDateString('sv-SE'):'';
 // live list: what is ticked stays green the rest of the day, then it drops out
@@ -223,22 +223,63 @@ function bar(pri){
     tab=(d,t,on,f,x)=>$('button',{class:'tab','aria-label':t,'aria-current':on?'page':null,onclick:f},ic(d),x);
   ui.cnt=n;if(SA()&&!lists.length)return '';const L=view==='list',b=$('div',{class:'foot'},$('nav',{class:'w','aria-label':'Meny'},
     p?tab(I.plock,'Plocklista',inP,()=>{ui.fl?.forEach(f=>f());if(!inP)open(p.id);scrollTo(0,0)},n):null,
-    tab(I.lists,'Alla listor',false,()=>{ui.fl?.forEach(f=>f());cur?leave():home();scrollTo(0,0)}),
+    tab(I.lists,'Alla listor',false,()=>switchSection('lists')),
     L?tab(I.find,'Sök, filtrera och lägg till',mer,()=>{mer=!mer;ui.fl?.forEach(f=>f());if(!mer){filt='alla';q=''}draw();scrollTo(0,0)}):null,
     L&&(list()?.live||list()?.from)&&!SA()?(ui.spin=tab(I.sync,'Uppdatera',false,()=>sync(true))):null,L&&SA()?tab(I.share,'Dela listan',false,()=>SA().share(list(),itemsOf(list()))):null,pri));badge();return b}
 function badge(){if(ui.cnt){const k=left();ui.cnt.textContent=k;ui.cnt.hidden=!k;ui.cnt.setAttribute('aria-label',k+' kvar')}}
 
+/* ---------- local dashboard: references only, original list state owns every check ---------- */
+let section=['lists','todo','ideas','day'].includes(mem.get('section'))?mem.get('section'):'lists',daySelected=localDate(new Date()),dashboardReveal=false,dashboardJustChecked='';
+function localDate(d){return String(d.getFullYear()).padStart(4,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function shiftDate(v,n){const d=new Date(v+'T12:00:00');d.setDate(d.getDate()+n);return localDate(d)}
+function actualDay(v){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||v.startsWith('0000-'))return '';const d=new Date(v+'T00:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v?v:''}
+function actualTime(v){return typeof v==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v)?v:''}
+const kind=i=>{const m=nrm(i.m);return m===nrm('Att göra')?'todo':m===nrm('Förslag')?'ideas':m===nrm('Dagsplan')?'day':'lists'};
+function pureKind(l){const k=[...new Set((l.items||[]).map(kind))];return !l.live&&k.length===1?k[0]:'lists'}
+function openIncoming(id){const l=lists.find(x=>x.id===id);if(!l)return home();const k=pureKind(l);if(k==='lists')return open(id);section=k;mem.set('section',section);if(k==='day'){const ds=(l.items||[]).map(i=>actualDay(i.date)).filter(Boolean).sort();if(ds.length&&!ds.includes(daySelected))daySelected=ds[0]}mem.set('lista','');home()}
+function switchSection(k){if(cur){ui.fl?.forEach(f=>f());const l=list();if(l)tally(l.id,ST);ST={};unsub?.();unsub=null;cur=null;}section=k;mem.set('section',section);dashboardReveal=false;mem.set('lista','');home();scrollTo(0,0)}
+const navSections=()=> $('nav',{class:'section-nav','aria-label':'Huvudmeny'},[['lists','Listor'],['todo','Att göra'],['ideas','Förslag']].map(([k,t])=>$('button',{class:'section-tab','aria-current':(section===k||k==='todo'&&section==='day')?'page':null,'aria-label':t,onclick:()=>switchSection(k)},t)));
+const todoNav=()=>section==='todo'||section==='day'?$('nav',{class:'todo-nav','aria-label':'Att göra-vyer'},[['todo','Uppgifter'],['day','Dag']].map(([k,t])=>$('button',{class:'section-tab','aria-current':section===k?'page':null,'aria-label':t,onclick:()=>switchSection(k)},t))):null;
+const entryState=(l,i)=>counts[l.id]?.raw?.[i.id]||{};
+function dashboardUpdate(l,i,ch){const raw={...(counts[l.id]?.raw||{})};raw[i.id]={...(raw[i.id]||{}),...ch,at:new Date().toISOString()};tally(l.id,raw);save('lists/'+l.id+'/state/'+i.id,raw[i.id]);dashboardJustChecked=ch.s==='done'?l.id+'/'+i.id:'';home();dashboardJustChecked=''}
+function dashboardCard(l,i){
+ const st=entryState(l,i),done=st.s==='done',tpl=MALL.get(nrm(i.m)),url=safeHttps(i.url),src=safeHttps(i.pu),pic=src?$('img',{class:'pic',src,alt:'',loading:'lazy',decoding:'async',referrerpolicy:'no-referrer'}):$('span',{class:'pic em','aria-hidden':'true'},i.em||'☑️');
+ pic.addEventListener('error',()=>pic.replaceWith($('span',{class:'pic em','aria-hidden':'true'},i.em||'☑️')));
+ const text=$('span',{class:'in'},$('span',{class:'tt'},i.t),i.pr?$('span',{class:'fs'},$('span',{class:'f'},$('small',{},'Pris'),$('b',{},i.pr))):null,i.n?$('span',{class:'sub'},i.n):null,i.info?$('span',{class:'sub'},i.info):null,section==='day'&&actualTime(i.time)?$('span',{class:'day-time'},actualTime(i.time)):null,i.ref?$('span',{class:'sub'},i.ref):null);
+ const img=url?$('a',{class:'lft product-image',...productAttrs(url,'Öppna varan: '+i.t)},pic):$('div',{class:'lft'},pic),content=url?$('a',{class:'tx product-link',...productAttrs(url,'Öppna varan: '+i.t)},text):$('div',{class:'tx'},text);
+ const x=$('button',{class:'remove-card','aria-label':'Ta bort: '+i.t,title:'Ta bort',onclick:()=>dashboardUpdate(l,i,{removed:true,removedAt:new Date().toISOString()})},ic('M6 6l12 12M18 6L6 18'));
+ const check=$('button',{class:'chk',role:'checkbox','aria-label':(tpl?.done||'Klar')+': '+i.t,'aria-checked':String(done),onclick:()=>dashboardUpdate(l,i,{s:done?'':'done'})},ic(I.ok));
+ const r=$('div',{class:'r im'},img,$('div',{class:'tx-shell'},content,$('div',{class:'row-actions'},x)),check);
+ if(url)r.addEventListener('click',ev=>{if(!ev.target.closest('button,a,input,textarea,select,label'))content.click()});
+ return $('div',{class:'it dashboard-item'+(dashboardJustChecked===l.id+'/'+i.id?' just-checked':''),'data-s':st.s||''},r);
+}
+function dashboardBody(){
+ const day=section==='day',all=[],removed=[];let loading=false;
+ for(const l of lists.filter(l=>!l.live&&(!l.archived||l.archivedByHandling))){
+  const target=(l.items||[]).filter(i=>kind(i)===section&&(day?actualDay(i.date)===daySelected||!actualDay(i.date):true));if(!target.length)continue;if(!counts[l.id]?.raw){loading=true;continue}
+  for(const i of target){const st=entryState(l,i);if(st.removed)removed.push({l,i,st});else if(!l.archived)all.push({l,i,st})}
+ }
+ const done=all.filter(x=>x.st.s==='done').length,handled=all.filter(x=>['done','skip'].includes(x.st.s)).length,hidden=handling.checked==='hide'&&!dashboardReveal?done:0;
+ const visible=all.filter(x=>handling.checked!=='hide'||dashboardReveal||x.st.s!=='done'),groups=new Map();
+ if(day)visible.sort((a,b)=>{const aD=actualDay(a.i.date),bD=actualDay(b.i.date);if(!!aD!==!!bD)return aD?-1:1;const aT=actualTime(a.i.time),bT=actualTime(b.i.time);if(!!aT!==!!bT)return aT?-1:1;return aT.localeCompare(bT)});
+ for(const x of visible){const label=day?(!actualDay(x.i.date)?'Utan datum':actualTime(x.i.time)?'Tidsplan':'Heldag / tid saknas'):(x.l.title+(x.i.g?' · '+x.i.g:''));if(!groups.has(label))groups.set(label,[]);groups.get(label).push(x)}
+ const line=$('i');line.style.width=(all.length?100*handled/all.length:0)+'%';
+ const title=day?new Date(daySelected+'T12:00:00').toLocaleDateString('sv-SE',{weekday:'long',day:'numeric',month:'long'}):'';
+ return [$('div',{class:'dashboard-progress'},day?$('div',{class:'day-nav'},$('button',{class:'btn','aria-label':'Föregående dag',onclick:()=>{daySelected=shiftDate(daySelected,-1);home()}},'‹'),$('strong',{},title),$('button',{class:'btn','aria-label':'Nästa dag',onclick:()=>{daySelected=shiftDate(daySelected,1);home()}},'›'),$('button',{class:'btn',onclick:()=>{daySelected=localDate(new Date());home()}},'Idag')):null,$('strong',{},handled+' av '+all.length+(handled===done?' klara':' hanterade')),$('div',{class:'prog'},line),hidden||dashboardReveal?$('button',{class:'btn',onclick:()=>{dashboardReveal=!dashboardReveal;home()}},dashboardReveal?'Dölj checkade':'Visa checkade ('+hidden+')'):null,removed.length?$('button',{class:'btn handling-restore','aria-label':'Ångra borttagning',onclick:()=>{const x=removed.sort((a,b)=>(b.st.removedAt||'').localeCompare(a.st.removedAt||''))[0];dashboardUpdate(x.l,x.i,{removed:false})}},'Ångra borttagning ('+removed.length+')'):null),
+ day?$('p',{class:'hint dashboard-hint'},'Dag visar dina aktiviteter. Inga automatiska alarm skapas.'):null,loading?$('p',{class:'hint'},'Läser sparade svar …'):null,
+ ...[...groups].map(([label,entries])=>$('section',{class:'dashboard-group'},$('h2',{},label,$('span',{class:'sub'},entries.filter(x=>x.st.s==='done').length+' av '+entries.length)), $('div',{class:'rows'},entries.map(x=>$('div',{},dashboardCard(x.l,x.i),$('button',{class:'dashboard-source','aria-label':'Öppna lista: '+x.l.title,onclick:()=>open(x.l.id)},'Visa källista')))))),
+ !visible.length&&!loading?$('p',{class:'empty'},day?'Inga aktiviteter här ännu.':'Inget att visa ännu.'):null];
+}
 /* ---------- home ---------- */
 function home(){
-  if(SA()&&!lists.length){showLook();return}
   view='home';ui={};
-  const act=lists.filter(l=>!l.archived&&!l.live),arc=lists.filter(l=>l.archived);
+  const act=lists.filter(l=>!l.archived&&!l.live&&pureKind(l)==='lists'),arc=lists.filter(l=>l.archived&&pureKind(l)===section);
   const card=l=>{const n=(l.items||[]).length,c=counts[l.id],d=c?c.done+c.skip:0,t=c?.n??n;
     return $('button',{class:'lst'+(l.live?' top1':''),onclick:()=>open(l.id)},$('strong',{},$('span',{},l.title),$('span',{},c?`${d} av ${t}`:`${n} st`)),l.live?null:$('span',{class:'sub'},l.about||dag(l.created)),(()=>{const i=$('i');i.style.width=(t?100*d/t:0)+'%';return $('div',{class:'prog'},i)})())};
-  app.replaceChildren($('header',{},$('div',{class:'w'},$('div',{class:'top'},$('button',{class:'back','aria-label':'Inställningar',onclick:showLook},ic(I.gear)),$('h1',{},'VisuAList'),logo()))),msg(),
-   $('main',{class:'w home'},SY.err.length?$('p',{class:'hint',style:'padding:12px 16px 0'},SY.err.join(' ')):null,
+  app.replaceChildren($('header',{},$('div',{class:'w'},$('div',{class:'top'},$('button',{class:'back','aria-label':'Inställningar',onclick:showLook},ic(I.gear)),$('h1',{},'VisuAList'),logo()),navSections(),todoNav())),msg(),
+   $('main',{class:'w home'},section!=='lists'?dashboardBody():null,section==='lists'?[$('div',{},SY.err.length?$('p',{class:'hint',style:'padding:12px 16px 0'},SY.err.join(' ')):null,
     $('div',{class:'rows',style:'padding-top:16px'},[plock(),...act].filter(Boolean).map(card),prompts.map(p=>$('button',{class:'lst',onclick:()=>{cur=null;showPrompt(p)}},$('strong',{},$('span',{},p.title),ic(I.copy))))),
-    SA()?SA().settings($):null,arc.length?$('details',{},$('summary',{style:'padding:22px 16px 8px;font-weight:650;min-height:44px'},`Arkiv (${arc.length})`),$('div',{class:'rows'},arc.map(card))):null));
+    !act.length&&!plock()&&!prompts.length?$('div',{class:'sec dashboard-empty'},$('p',{class:'hint'},'Be din AI om en lista. Öppna länken du får.'),$('button',{class:'btn pri',onclick:()=>showLook(false)},'Koppla din AI')):null,SA()?SA().settings($):null)]:null,arc.length?$('details',{},$('summary',{style:'padding:22px 16px 8px;font-weight:650;min-height:44px'},`Arkiv (${arc.length})`),$('div',{class:'rows'},arc.map(card))):null));
 
 }
 
@@ -295,7 +336,7 @@ function row(i){
     o.ta=ta;o.skip=$('button',{class:'btn',onclick:()=>setSt(i.id,{s:stat(i.id)==='skip'?'':'skip'})},L.skip);
     pan=$('div',{class:'p'},rest.length?pairs(rest):null,i.info&&!sh('info')?$('span',{class:'sub'},i.info):null,i.sku?$('span',{class:'sub'},'SKU '+i.sku):null,$('label',{},'Anteckning',ta),$('div',{class:'bt'},o.skip,url?$('a',{class:'btn',...productAttrs(url,'Öppna varan: '+i.t)},/tradera\.com/.test(url)?'Öppna annonsen':'Öppna länken'):null));pan.ta=ta;
     e.append(pan);e.dataset.o=1;more.setAttribute('aria-expanded','true');paint(i.id)};
-  const content=$('span',{class:'in'},$('span',{class:'tt'},i.t),facts.length?pairs(facts):null,i.info&&sh('info')?$('span',{class:'sub'},i.info):null,stx,nt);
+  const content=$('span',{class:'in'},$('span',{class:'tt'},i.t),facts.length?pairs(facts):null,i.info&&sh('info')?$('span',{class:'sub'},i.info):null,i.date||i.time?$('span',{class:'sub'},[actualDay(i.date),actualTime(i.time)].filter(Boolean).join(' · ')):null,stx,nt);
   const more=url?$('button',{class:'link-details','aria-label':'Detaljer: '+i.t,'aria-expanded':'false',onclick:toggle},ic(I.down)):$('button',{class:'tx','aria-expanded':'false',onclick:toggle},content,ic(I.down));
   const main=url?$('a',{class:'tx product-link',...productAttrs(url,'Öppna varan: '+i.t)},content,ic('M13 5h6v6M19 5l-9 9M12 5H5v14h14v-7')):null;
   const remove=$('button',{class:'remove-card','aria-label':'Ta bort: '+i.t,title:'Ta bort',onclick:()=>setSt(i.id,{removed:true,removedAt:new Date().toISOString()})},ic('M6 6l12 12M18 6L6 18'));
@@ -329,7 +370,7 @@ function show(){                      // filter is applied on tap/typing only, s
 
 /* ---------- prompt ---------- */
 function build(l,full){
-  const s=split(l),L=lab(l),ln=i=>'- '+[i.ref&&'Plats '+i.ref,i.t,i.n&&'antal '+i.n,i.pr&&'pris '+i.pr,i.sku,i.c!=null&&'inköp '+kr(i.c),i.p!=null&&'annons '+kr(i.p),i.buyer].filter(Boolean).join(' | ')+(ST[i.id]?.note?'\n  Anteckning: '+ST[i.id].note.replace(/\n/g,' '):'');
+  const s=split(l),L=lab(l),ln=i=>'- '+[i.ref&&'Plats '+i.ref,i.t,i.n&&'antal '+i.n,i.pr&&'pris '+i.pr,i.date&&'datum '+i.date,i.time&&'tid '+i.time,i.sku,i.c!=null&&'inköp '+kr(i.c),i.p!=null&&'annons '+kr(i.p),i.buyer].filter(Boolean).join(' | ')+(ST[i.id]?.note?'\n  Anteckning: '+ST[i.id].note.replace(/\n/g,' '):'');
   const o=[`Jag har gått igenom listan "${l.title}${l.about?': '+l.about:''}" (${dag(l.created)}). Här är allt jag gjort.`,'',`Totalt ${s.a.length}. ${L.done}: ${s.done.length}. ${L.skip}: ${s.skip.length}. Kvar: ${s.kvar.length}.`];
   const sec=(t,a)=>{if(a.length)o.push('',`${t.toUpperCase()} (${a.length})`,...a.map(ln))};
   sec(L.done,s.done);sec(L.skip,s.skip);
@@ -356,18 +397,18 @@ const showSync=()=>{if(ui.sync)ui.sync.hidden=true},sync=()=>{},startSync=()=>{}
 
 /* ---------- start ---------- */
 (async()=>{
-  const c=SA()?null:disk.get();setMall(c?.mall||MALL0);if(c?.look)setLook(c.look);if(c?.lists?.length){lists=c.lists;SY.at=0;setLib((c.bib||[]).map(v=>({data:()=>v})));for(const l of lists)if(c.st?.[l.id])tally(l.id,c.st[l.id]);const m=mem.get('lista')||plock()?.id;m&&list0(m)?open(m):home()}
+  const c=SA()?null:disk.get();setMall(c?.mall||MALL0);if(c?.look)setLook(c.look);if(c?.lists?.length){lists=c.lists;SY.at=0;setLib((c.bib||[]).map(v=>({data:()=>v})));for(const l of lists)if(c.st?.[l.id])tally(l.id,c.st[l.id]);const m=mem.get('lista')||plock()?.id;m&&list0(m)?openIncoming(m):home()}
   db=await window.claude?.use?.('db');if(db&&cur&&view==='list')open(cur);[...pend.keys()].forEach(pump);
   if(!db&&SA())return;
   if(!db){app.replaceChildren($('p',{class:'empty w'},'Listorna kunde inte hämtas. Öppna sidan inloggad i Claude och ladda om.'));return}
   const t=setTimeout(()=>{if(!lists)app.replaceChildren($('p',{class:'empty w'},'Listorna dröjer. Kontrollera nätet, de visas så fort de kommer.'))},10000);
   db.collection('lists').onSnapshot(async s=>{
     clearTimeout(t);const f=!started;started=true;lists=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.live?1:0)-(a.live?1:0)||((a.created||'')<(b.created||'')?1:-1));
-    if(f&&!c){const m=mem.get('lista')||plock()?.id;if(m&&list0(m))open(m);else home()}else if(view==='home'){for(const l of lists)if(counts[l.id]?.raw)tally(l.id,counts[l.id].raw);home()}else if(view==='list'&&list()&&sig!==rowSig())fresh();
+    if(f&&!c){const m=mem.get('lista')||plock()?.id;if(m&&list0(m))openIncoming(m);else home()}else if(view==='home'){for(const l of lists)if(counts[l.id]?.raw)tally(l.id,counts[l.id].raw);home()}else if(view==='list'&&list()&&sig!==rowSig())fresh();
     if(f)startSync();keep();
     for(const l of lists)if(!counts[l.id]||f){counts[l.id]||={done:0,skip:0,n:(l.items||[]).length};db.collection('lists/'+l.id+'/state').get().then(r=>{const o={};r.docs.forEach(d=>o[d.id]=d.data());tally(l.id,o);if(view==='home')home()},()=>{delete counts[l.id]})}
   },()=>{clearTimeout(t);if(!lists)app.replaceChildren($('p',{class:'empty w'},'Det gick inte att hämta listorna. Ladda om sidan.'))});
-  db.collection('prefs').onSnapshot(s=>{if(!pend.has('prefs/meals')&&!busy.has('prefs/meals')){const v=mealPrefs(s.docs.find(d=>d.id==='meals')?.data());if(JSON.stringify(v)!==JSON.stringify(meals)){meals=v;if(view==='meals')showMeals();else if(view==='preferences')showPreferences();}}if(!pend.has('prefs/birthdays')&&!busy.has('prefs/birthdays')){const v=birthdayPrefs(s.docs.find(d=>d.id==='birthdays')?.data());if(!birthdaySynced||JSON.stringify(v)!==JSON.stringify(birthdays)){birthdaySynced=true;birthdays=v;birthdayBridge(false);if(view==='birthdays')showBirthdays();}if(new URLSearchParams(location.search).get('birthdays')==='1'&&started){history.replaceState(null,'',location.pathname);showBirthdays()}}if(!pend.has('prefs/handling')&&!busy.has('prefs/handling')){const v=handlingValue(s.docs.find(d=>d.id==='handling')?.data());if(JSON.stringify(v)!==JSON.stringify(handling)){handling=v;if(view==='list'){head();show();}else if(view==='look'){for(const [label,k] of [['Efter check','checked'],['När listan är klar','completed']]){const e=document.querySelector('select[aria-label='+String.fromCharCode(34)+label+String.fromCharCode(34)+']');if(e)e.value=handling[k];}}}}const m=s.docs.find(d=>d.id==='mallar')?.data()?.rows;if(m&&m!==JSON.stringify(mallRows)){setMall(JSON.parse(m));keep();if(view==='list')fresh()}const d=s.docs.find(d=>d.id==='look');if(pend.has('prefs/look')||busy.has('prefs/look'))return;const v=d?d.data():{};if(JSON.stringify(v)!==JSON.stringify(look)){setLook(v);keep();if(view==='home')home();else if(view==='list')fresh()}},()=>{});
+  db.collection('prefs').onSnapshot(s=>{if(!pend.has('prefs/meals')&&!busy.has('prefs/meals')){const v=mealPrefs(s.docs.find(d=>d.id==='meals')?.data());if(JSON.stringify(v)!==JSON.stringify(meals)){meals=v;if(view==='meals')showMeals();else if(view==='preferences')showPreferences();}}if(!pend.has('prefs/birthdays')&&!busy.has('prefs/birthdays')){const v=birthdayPrefs(s.docs.find(d=>d.id==='birthdays')?.data());if(!birthdaySynced||JSON.stringify(v)!==JSON.stringify(birthdays)){birthdaySynced=true;birthdays=v;birthdayBridge(false);if(view==='birthdays')showBirthdays();}if(new URLSearchParams(location.search).get('birthdays')==='1'&&started){history.replaceState(null,'',location.pathname);showBirthdays()}}if(!pend.has('prefs/handling')&&!busy.has('prefs/handling')){const v=handlingValue(s.docs.find(d=>d.id==='handling')?.data());if(JSON.stringify(v)!==JSON.stringify(handling)){handling=v;if(view==='list'){head();show();}else if(view==='home'){home()}else if(view==='look'){for(const [label,k] of [['Efter check','checked'],['När listan är klar','completed']]){const e=document.querySelector('select[aria-label='+String.fromCharCode(34)+label+String.fromCharCode(34)+']');if(e)e.value=handling[k];}}}}const m=s.docs.find(d=>d.id==='mallar')?.data()?.rows;if(m&&m!==JSON.stringify(mallRows)){setMall(JSON.parse(m));keep();if(view==='list')fresh()}const d=s.docs.find(d=>d.id==='look');if(pend.has('prefs/look')||busy.has('prefs/look'))return;const v=d?d.data():{};if(JSON.stringify(v)!==JSON.stringify(look)){setLook(v);keep();if(view==='home')home();else if(view==='list')fresh()}},()=>{});
   db.collection('bibl').onSnapshot(s=>{setLib(s.docs);if(view==='list')fresh();keep()},()=>{});
   db.collection('prompts').onSnapshot(s=>{prompts=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.created<b.created?1:-1);if(view==='home'&&lists)home()},()=>{});
 })();

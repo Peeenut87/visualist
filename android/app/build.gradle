@@ -8,8 +8,8 @@ android {
    applicationId 'se.plockatavpierre.visualist'
    minSdk 29
    targetSdk 34
-   versionCode 6
-   versionName '1.5'
+   versionCode 7
+   versionName '1.6'
  }
  signingConfigs { release {
    if(System.getenv('VISUALIST_KEYSTORE') && System.getenv('VISUALIST_KEY')) {
