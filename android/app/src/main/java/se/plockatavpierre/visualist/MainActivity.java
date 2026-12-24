@@ -60,6 +60,14 @@ public final class MainActivity extends Activity {
   @JavascriptInterface public boolean birthdayPermission(){return BirthdayReminders.permission(MainActivity.this);}
   @JavascriptInterface public void setBirthdayReminders(String data,boolean ask){runOnUiThread(()->{if(!LinkPolicy.local(web.getUrl()))return;if(BirthdayReminders.save(MainActivity.this,data)&&ask&&Build.VERSION.SDK_INT>=33&&!BirthdayReminders.permission(MainActivity.this))requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},BirthdayReminders.REQUEST_PERMISSION);});}
   @JavascriptInterface public void openProduct(String url){if(url==null||url.length()>150000||!LinkPolicy.validExternal(url))return;runOnUiThread(()->{if(!LinkPolicy.local(web.getUrl()))return;String route=LinkPolicy.route(url);if(route!=null)web.loadUrl(route);else openExternal(url);});}
+  @JavascriptInterface public boolean shareProfile(String text){
+   if(text==null||text.isEmpty()||text.length()>4000000)return false;
+   runOnUiThread(()->{
+    if(web==null||!LinkPolicy.local(web.getUrl()))return;
+    try{Uri uri=ProfileShareProvider.create(MainActivity.this,text);Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_STREAM,uri);i.setClipData(ClipData.newRawUri("VisuAList AI-profil",uri));i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(Intent.createChooser(i,"Dela AI-profil"));}
+    catch(Exception ignored){android.widget.Toast.makeText(MainActivity.this,"Kunde inte dela AI-profilen.",android.widget.Toast.LENGTH_SHORT).show();}
+   });return true;
+  }
   @JavascriptInterface public void shareUrl(String title,String url){if(url==null||url.length()>150000||LinkPolicy.route(url)==null)return;runOnUiThread(()->{if(!LinkPolicy.local(web.getUrl()))return;Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,url);i.putExtra(Intent.EXTRA_SUBJECT,title==null?"VisuAList":title.substring(0,Math.min(title.length(),80)));startActivity(Intent.createChooser(i,"Dela lista"));});}
  }
 }
