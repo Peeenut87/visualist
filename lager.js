@@ -43,7 +43,7 @@
   function lank(l, its) { const u = [['lista', l.title], ['galler', l.about]]; let g, m; for (const i of its) { if (i.g !== g) { g = i.g; m = undefined; if (g) u.push(['moment', g]) } if (i.m !== m) { m = i.m; if (m) u.push(['mall', m]) } u.push(['vara', i.t], ['antal', i.n], ['pris', i.pr], ['plats', i.ref], ['info', i.info], ['kopare', i.buyer], ['lank', i.url], ['bild', [i.pu, i.em].filter(Boolean).join(' ')]) } return BAS + '#' + u.filter(x => x[1]).map(([k, v]) => k + '=' + enc(v)).join('&') }
 
   let inst = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); inst = e; document.getElementById('installera')?.removeAttribute('hidden') });
-  const prompt = (style="full") => `Jag använder appen VisuAList. När jag ber om en lista (inköp, packning, att göra, vad som helst) ska du svara med en länk som öppnar listan i appen, som en klickbar länk med texten "Öppna i VisuAList". Skriv bara länken och högst en rad till.
+  const prompt = (style="full",birthdays=false) => `Jag använder appen VisuAList. När jag ber om en lista (inköp, packning, att göra, vad som helst) ska du svara med en länk som öppnar listan i appen, som en klickbar länk med texten "Öppna i VisuAList". Skriv bara länken och högst en rad till.
 
 Bygg länken så här, allt i en enda rad:
 ${BAS}#lista=Titel&moment=Rubrik&mall=Mall&vara=Namn&antal=2%20st&pris=20&info=Kort&bild=%F0%9F%A5%9B
@@ -58,7 +58,7 @@ ${BAS}#lista=Titel&moment=Rubrik&mall=Mall&vara=Namn&antal=2%20st&pris=20&info=K
 
 När jag ber om förslag: gör varje förslag till en separat vara med sin egen korrekta lank och bild när de finns. Välj lämplig befintlig mall så att jag kan välja bort enskilda kort.
 
-Koda alla värden som i en webbadress (mellanslag %20, & blir %26, # blir %23, åäö och emojier i UTF-8). Högst 40 varor per länk, annars flera länkar.`;
+Koda alla värden som i en webbadress (mellanslag %20, & blir %26, # blir %23, åäö och emojier i UTF-8). Högst 40 varor per länk, annars flera länkar.${birthdays?"\n\nOm jag ger dig en separat födelsedagsprompt: skapa en egen VisuAList-presentlista enligt samma format, med verifierade produkter från de önskelänkar och intressen jag väljer att dela. Hitta inte på uppgifter.":""}`;
   const steps = ['Kopiera prompten.', 'Klistra in den i din AI, under anpassade instruktioner eller först i en chatt.', 'Be om en lista och tryck på länken du får.'];
   const extra = ($, m) => {
     const ta = $('textarea', { rows: 2, placeholder: 'Klistra in en listlänk här', 'aria-label': 'Klistra in en listlänk', id: 'klistra' }); ta.addEventListener('input', () => { if (!ta.value.trim()) return; let id = null; try { id = taemot(ta.value) } catch (e) { m.textContent = e.message; return } if (id) location.reload(); else m.textContent = 'Ingen lista hittades i texten' });

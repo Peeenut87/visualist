@@ -1,6 +1,7 @@
 package se.plockatavpierre.visualist;
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.Build;
 import android.content.Intent;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -37,7 +38,7 @@ public final class MainActivity extends Activity {
     if(!LinkPolicy.local(url)){result.cancel();return true;}new android.app.AlertDialog.Builder(MainActivity.this).setMessage(message).setPositiveButton("Ja",(d,w)->result.confirm()).setNegativeButton("Avbryt",(d,w)->result.cancel()).setOnCancelListener(d->result.cancel()).show();return true;
    }
   });
-  if(state==null||web.restoreState(state)==null)open(getIntent());
+  if(state==null||web.restoreState(state)==null)open(getIntent());BirthdayReminders.schedule(this);
  }
  private WebResourceResponse asset(String path){
   String name=path==null?"":path.substring("/visualist/".length());if(name.isEmpty()||name.equals("index.html"))name="index.html";
@@ -46,15 +47,18 @@ public final class MainActivity extends Activity {
   try{return new WebResourceResponse(mime,mime.equals("image/png")?null:"UTF-8",getAssets().open(name));}catch(IOException e){return missing();}
  }
  private WebResourceResponse missing(){return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));}
- private void open(Intent intent){String route=intent==null?null:LinkPolicy.route(intent.getDataString());web.loadUrl(route==null?LinkPolicy.LOCAL:route);}
+ private void open(Intent intent){if(intent!=null&&intent.getBooleanExtra("open_birthdays",false)){web.loadUrl(LinkPolicy.LOCAL+"?birthdays=1");return;}String route=intent==null?null:LinkPolicy.route(intent.getDataString());web.loadUrl(route==null?LinkPolicy.LOCAL:route);}
  @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);open(intent);}
  @Override protected void onSaveInstanceState(Bundle out){web.saveState(out);super.onSaveInstanceState(out);}
  @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==PICK&&picker!=null){Uri uri=result==RESULT_OK&&data!=null?data.getData():null;picker.onReceiveValue(uri==null?null:new Uri[]{uri});picker=null;}}
  private void openExternal(String url){try{Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse(url));i.addCategory(Intent.CATEGORY_BROWSABLE);startActivity(i);}catch(Exception ignored){}}
+ @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==BirthdayReminders.REQUEST_PERMISSION){BirthdayReminders.check(this);BirthdayReminders.schedule(this);}}
  @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
  @Override protected void onDestroy(){if(picker!=null)picker.onReceiveValue(null);if(web!=null){web.removeJavascriptInterface("VisuAListNative");web.destroy();}super.onDestroy();}
  public final class ShareBridge{
   @JavascriptInterface public void copyText(String text){if(text==null||text.length()>500000)return;runOnUiThread(()->{if(!LinkPolicy.local(web.getUrl()))return;ClipboardManager c=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);c.setPrimaryClip(ClipData.newPlainText("VisuAList",text));});}
+  @JavascriptInterface public boolean birthdayPermission(){return BirthdayReminders.permission(MainActivity.this);}
+  @JavascriptInterface public void setBirthdayReminders(String data,boolean ask){runOnUiThread(()->{if(!LinkPolicy.local(web.getUrl()))return;if(BirthdayReminders.save(MainActivity.this,data)&&ask&&Build.VERSION.SDK_INT>=33&&!BirthdayReminders.permission(MainActivity.this))requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},BirthdayReminders.REQUEST_PERMISSION);});}
   @JavascriptInterface public void openProduct(String url){if(url==null||url.length()>150000||!LinkPolicy.validExternal(url))return;runOnUiThread(()->{if(!LinkPolicy.local(web.getUrl()))return;String route=LinkPolicy.route(url);if(route!=null)web.loadUrl(route);else openExternal(url);});}
   @JavascriptInterface public void shareUrl(String title,String url){if(url==null||url.length()>150000||LinkPolicy.route(url)==null)return;runOnUiThread(()->{if(!LinkPolicy.local(web.getUrl()))return;Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,url);i.putExtra(Intent.EXTRA_SUBJECT,title==null?"VisuAList":title.substring(0,Math.min(title.length(),80)));startActivity(Intent.createChooser(i,"Dela lista"));});}
  }
