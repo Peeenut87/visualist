@@ -18,6 +18,7 @@
   const ORD = { lista: 'lista', list: 'lista', titel: 'lista', title: 'lista', galler: 'galler', 'gäller': 'galler', about: 'galler', moment: 'moment', grupp: 'moment', section: 'moment', group: 'moment', mall: 'mall', template: 'mall', vara: 'vara', sak: 'vara', item: 'vara', antal: 'antal', qty: 'antal', pris: 'pris', price: 'pris', info: 'info', note: 'info', plats: 'plats', place: 'plats', bild: 'bild', image: 'bild', emoji: 'bild', lank: 'lank', 'länk': 'lank', link: 'lank', url: 'lank', kopare: 'kopare', 'köpare': 'kopare', buyer: 'kopare' };
   const av = s => { s = s.replace(/\+/g, ' '); try { return decodeURIComponent(s) } catch { return s.replace(/(%[0-9a-f]{2})+/gi, m => { try { return decodeURIComponent(m) } catch { return m } }) } };
   const hash = t => { let h = 5381; for (const c of t) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36) };
+  const httpsOnly=v=>{try{const u=new URL(String(v||''));return u.protocol==='https:'&&u.hostname&&!u.username&&!u.password&&!/[\s\\]/.test(String(v))?String(v):''}catch{return ''}};
   function tolka(txt) {
     const m = String(txt || '').match(/#\s*((?:lista|list|titel|title)=[^\s<>"]+)/i) || String(txt || '').match(/^\s*((?:lista|list|titel|title)=[\s\S]+)$/i); if (!m) return null;
     let raw = m[1].replace(/[)\].,]+$/, ''); const L = { title: '', about: '', items: [] }; let g = '', ml = '', i = null; const sedda = {};
@@ -25,8 +26,8 @@
       const x = del.indexOf('='); if (x < 1) continue; const k = ORD[av(del.slice(0, x)).trim().toLowerCase()], v = av(del.slice(x + 1)).trim().slice(0, 1500); if (!k || !v) continue;
       if (k === 'lista') L.title = v.slice(0, 80); else if (k === 'galler') L.about = v.slice(0, 160); else if (k === 'moment') { g = v.slice(0, 80); ml = ''; i = null } else if (k === 'mall') { ml = v.slice(0, 40); if (i) i.m = ml }
       else if (k === 'vara') { const b = hash(g + '|' + v), n = sedda[b] = (sedda[b] || 0) + 1; i = { id: 'l' + b + (n > 1 ? '-' + n : ''), t: v.slice(0, 200) }; if (g) i.g = g; if (ml) i.m = ml; L.items.push(i) }
-      else if (!i) continue; else if (k === 'antal') i.n = v; else if (k === 'pris') i.pr = /^[\d\s.,]+$/.test(v) ? v + ' kr' : v; else if (k === 'info') i.info = v; else if (k === 'plats') i.ref = v.slice(0, 20); else if (k === 'kopare') i.buyer = v; else if (k === 'lank') { if (/^https:\/\//.test(v)) i.url = v }
-      else if (k === 'bild') { const u = v.match(/https:\/\/\S+/), e = v.replace(/https?:\/\/\S+/g, '').trim(); if (u) i.pu = u[0]; if (e && e.length <= 16 && /\p{Extended_Pictographic}/u.test(e)) i.em = e }
+      else if (!i) continue; else if (k === 'antal') i.n = v; else if (k === 'pris') i.pr = /^[\d\s.,]+$/.test(v) ? v + ' kr' : v; else if (k === 'info') i.info = v; else if (k === 'plats') i.ref = v.slice(0, 20); else if (k === 'kopare') i.buyer = v; else if (k === 'lank') { if (httpsOnly(v)) i.url = v }
+      else if (k === 'bild') { const u = v.match(/https:\/\/\S+/), e = v.replace(/https?:\/\/\S+/g, '').trim(); if (u && httpsOnly(u[0])) i.pu = u[0]; if (e && e.length <= 16 && /\p{Extended_Pictographic}/u.test(e)) i.em = e }
     }
     if (!L.items.length) return null; if (!L.title) L.title = 'Lista'; return { ...L, id: 'l' + hash(raw) };
   }
@@ -52,8 +53,10 @@ ${BAS}#lista=Titel&moment=Rubrik&mall=Mall&vara=Namn&antal=2%20st&pris=20&info=K
 - mall: direkt efter varje moment. En av: Inköpslista, Önskelista, Matlista, Packlista, Att göra, Städlista, Plocklista, Kontrollista, Slänglista, Fotolista, Prislista, Inköpsrunda, Checklista.
 - vara: namnet på saken eller uppgiften. Varje vara börjar en ny ruta.
 - Titelstil: ${style==="clean"?"Clean – få ord, skriv bara tydlig produkttyp (t.ex. Skor); lägg endast till den minsta nödvändiga skillnaden om flera varor annars blir identiska. Flytta fakta till info/antal/plats när de behövs.":style==="medium"?"Medium – märke och tydlig produkttyp (t.ex. Haglöfs skor), lägg bara till nödvändig modell/variant för att skilja varor åt. Resten i info/antal/plats.":"Full – behåll den faktiska fullständiga produkttiteln, utan påhittade detaljer."} Ändra aldrig länkformatet.
-- Efter varan, bara det som finns: antal, pris (siffror), plats, info, lank (https till saken).
-- bild: alltid med. En riktig https-adress till en bildfil följd av %20 och en emoji, annars bara en emoji. Hitta aldrig på en adress.
+- Efter varje vara: antal, pris (siffror), plats och info när de finns. Sätt lank till den faktiska direkta HTTPS-länken till exakt samma produkt eller annons, när den är verifierad. Inte en kategori, söksida eller liknande produkt. Knyt länken till rätt vara och utelämna den om du inte har en säker länk.
+- bild: alltid med. Använd en verifierad verklig direkt HTTPS-adress till en liten bildfil/miniatyrbild från exakt samma produkt eller annons, följd av %20 och en emoji. Aldrig en generisk, liknande eller uppdiktad produktbild eller URL. Om du inte kan verifiera att bilden föreställer just varan, använd endast en passande emoji. Placera bild och lank efter den vara de hör till, före nästa vara.
+
+När jag ber om förslag: gör varje förslag till en separat vara med sin egen korrekta lank och bild när de finns. Välj lämplig befintlig mall så att jag kan välja bort enskilda kort.
 
 Koda alla värden som i en webbadress (mellanslag %20, & blir %26, # blir %23, åäö och emojier i UTF-8). Högst 40 varor per länk, annars flera länkar.`;
   const steps = ['Kopiera prompten.', 'Klistra in den i din AI, under anpassade instruktioner eller först i en chatt.', 'Be om en lista och tryck på länken du får.'];

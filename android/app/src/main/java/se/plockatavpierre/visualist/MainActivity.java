@@ -55,6 +55,7 @@ public final class MainActivity extends Activity {
  @Override protected void onDestroy(){if(picker!=null)picker.onReceiveValue(null);if(web!=null){web.removeJavascriptInterface("VisuAListNative");web.destroy();}super.onDestroy();}
  public final class ShareBridge{
   @JavascriptInterface public void copyText(String text){if(text==null||text.length()>500000)return;runOnUiThread(()->{if(!LinkPolicy.local(web.getUrl()))return;ClipboardManager c=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);c.setPrimaryClip(ClipData.newPlainText("VisuAList",text));});}
+  @JavascriptInterface public void openProduct(String url){if(url==null||url.length()>150000||!LinkPolicy.validExternal(url))return;runOnUiThread(()->{if(!LinkPolicy.local(web.getUrl()))return;String route=LinkPolicy.route(url);if(route!=null)web.loadUrl(route);else openExternal(url);});}
   @JavascriptInterface public void shareUrl(String title,String url){if(url==null||url.length()>150000||LinkPolicy.route(url)==null)return;runOnUiThread(()->{if(!LinkPolicy.local(web.getUrl()))return;Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,url);i.putExtra(Intent.EXTRA_SUBJECT,title==null?"VisuAList":title.substring(0,Math.min(title.length(),80)));startActivity(Intent.createChooser(i,"Dela lista"));});}
  }
 }
