@@ -6,8 +6,8 @@ const kr=n=>Number(n).toLocaleString('sv-SE',{maximumFractionDigits:2})+' kr';
 const dag=s=>{const d=new Date(s);return isNaN(d)?'':d.toLocaleDateString('sv-SE',{day:'numeric',month:'long'})};
 let look={},mer=false,handling={checked:"keep",completed:"keep"},revealChecked=false;
 const lum=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]},hex=v=>/^#[0-9a-f]{6}$/i.test(v||'')?v:'',ink=h=>lum(h)>.3?'#111111':'#ffffff';
-function setLook(v){look=v||{};const r=document.documentElement.style,b=hex(look.bar),o=hex(look.ok),p=(k,x)=>x?r.setProperty(k,x):r.removeProperty(k);p('--bar',b);p('--barink',b&&ink(b));p('--ok',o);p('--okink',o&&ink(o));p('--okbg',o&&`color-mix(in srgb, ${o} 15%, var(--card))`)}
-const logo=()=>{if(!look.logo)return view==='home'||view==='look'?(started||view==='look'?$('button',{class:'addlogo',onclick:()=>{showLook();document.getElementById('logofil')?.click()}},'Lägg till logga'):''):'';if(/^(\/_blob\/[\w.-]+|data:image\/png;base64,[\w+\/=]+)$/.test(look.logo||'')){const i=$('img',{class:'logo',src:look.logo,alt:'Logga'});i.addEventListener('error',()=>i.remove());return i}
+function setLook(v){look=v||{};const r=document.documentElement.style,b=hex(look.bar),o=hex(look.ok),p=(k,x)=>x?r.setProperty(k,x):r.removeProperty(k);p('--bar',b);p('--barink',b&&ink(b));p('--ok',o);p('--okink',o&&ink(o));p('--okbg',o&&`color-mix(in srgb, ${o} 15%, var(--card))`);const tile=hex(look.card),doc=document.documentElement;doc.dataset.tileStyle=['filled','outline'].includes(look.tile)?look.tile:'original';doc.dataset.tileRadius=['square','soft','round'].includes(look.radius)?look.radius:'square';doc.dataset.imageSide=['right','above'].includes(look.imageSide)?look.imageSide:'left';doc.dataset.checkSide=look.checkSide==='left'?'left':'right';doc.dataset.textAlign=look.textAlign==='right'?'right':'left';doc.dataset.textSize=look.textSize==='large'?'large':'normal';p('--tile-bg',tile);p('--tile-ink',tile&&(lum(tile)>.179?'#000000':'#ffffff'));p('--tile-muted',tile&&(lum(tile)>.179?'#242424':'#ededed'));}
+const logo=()=>{if(!look.logo)return view==='home'||view==='look'?(started||view==='look'?$('button',{class:'addlogo',onclick:()=>{showLook(true);document.getElementById('logofil')?.click()}},'Lägg till logga'):''):'';if(/^(\/_blob\/[\w.-]+|data:image\/png;base64,[\w+\/=]+)$/.test(look.logo||'')){const i=$('img',{class:'logo',src:look.logo,alt:'Logga'});i.addEventListener('error',()=>i.remove());return i}
   if(look.logo!=='plockat')return '';const s=document.getElementById('logo').content.querySelector('svg').cloneNode(true);s.setAttribute('class','logo');s.setAttribute('role','img');s.setAttribute('aria-label','Logga');return s};
 const app=document.getElementById('app'),mem={get(k){try{return sessionStorage.getItem(k)}catch{return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch{}}};
 let started=false,db=null,lists=null,prompts=[],cur=null,view='home',ST={},unsub=null,rows=new Map(),filt='alla',q='',err='',ui={};
@@ -84,23 +84,39 @@ function handlingSettings(){
 }
 /* ---------- settings: connect an agent, colours, logo ---------- */
 
-const AGENT=()=>SA().prompt();
+const AGENT=()=>SA().prompt(look.titleStyle||"full");
 
 /* ---------- colours and logo ---------- */
-function showLook(){
-  view='look';const ok=$('p',{class:'ok',role:'status'});
-  const set=ch=>{const v={...look,...ch};for(const k in v)if(!v[k])delete v[k];setLook(v);save('prefs/look',v);keep();showLook()};
+function showLook(section=false){
+  const appearance=section===true;view='look';const ok=$('p',{class:'ok',role:'status'});
+  const set=ch=>{const v={...look,...ch};for(const k in v)if(!v[k])delete v[k];setLook(v);save('prefs/look',v);keep();showLook(appearance)};
   const pick=(k,std,list)=>{const now=(hex(look[k])||std).toLowerCase();return $('div',{class:'sw'},list.map(([c,n])=>{const b=$('button',{'aria-label':n,'aria-pressed':String(now===c.toLowerCase()),onclick:()=>set({[k]:c===std?'':c})});b.style.background=c;return b}),
     (()=>{const i=$('input',{type:'color','aria-label':'Egen färg'});i.value=now;i.addEventListener('change',()=>set({[k]:i.value}));return $('label',{},i)})())};
+
+  const designChoice=(label,k,opts,def)=>{const a=$('div',{class:'design-choice'+(opts.length===2?' two':''),role:'group','aria-label':label},opts.map(([v,t])=>$('button',{class:'btn','aria-pressed':String((look[k]||def)===v),onclick:()=>set({[k]:v===def?'':v})},t)));return [$('h2',{},label),a]};
+  const preview=$('div',{class:'design-preview r im',role:'img','aria-label':'Förhandsvisning'},$('div',{class:'preview-pic lft'},ic(I.plock)),$('div',{class:'preview-content tx'},$('strong',{},'Förhandsvisning'),$('small',{},'Kortets färg och form')),$('div',{class:'preview-ok chk'},ic(I.ok)));
   const file=$('input',{type:'file',id:'logofil',accept:'image/*',hidden:true});
   file.addEventListener('change',async()=>{const f=file.files[0];if(!f)return;ok.textContent='Laddar upp …';let u;try{const im=new Image();u=URL.createObjectURL(f);im.src=u;await im.decode();const w=im.naturalWidth||600,h=im.naturalHeight||200,k=Math.min(1,640/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);const a=await(assets||=await window.claude.use('assets')).upload(await new Promise(r=>c.toBlob(r,'image/png')));set({logo:SA()?a.url:'/_blob/'+a.id})}catch(e){ok.textContent='Bilden kunde inte användas. Prova en PNG eller JPG.'}finally{if(u)URL.revokeObjectURL(u)}});
-  app.replaceChildren($('header',{},$('div',{class:'w'},$('div',{class:'top'},SA()&&!lists.length?null:back(home),$('h1',{},SA()&&!lists.length?'VisuAList':'Inställningar'),logo()))),msg(),
-   $('main',{class:'w'},$('div',{class:'sec'},$('h2',{},'Koppla din agent'),$('ol',{class:'steg'},SA()?SA().steps.map(t=>$('li',{},t)):[$('li',{},'Koppla Google Drive i ChatGPT, med samma Google-konto som arket.'),$('li',{},'Kopiera prompten och klistra in den i ChatGPT under Anpassa, Beteende.'),$('li',{},'Be om en lista. Den dyker upp här.')]),
-     (()=>{const m=$('p',{class:'ok',role:'status'}),d=$('details',{},$('summary',{class:'se'},'Visa prompten'),$('pre',{class:'pre'},AGENT()));return[$('button',{class:'btn pri',onclick:async()=>{try{await navigator.clipboard.writeText(AGENT());m.textContent='Kopierad'}catch{d.open=true;const r=document.createRange();r.selectNodeContents(d.querySelector('pre'));const s=getSelection();s.removeAllRanges();s.addRange(r);m.textContent='Texten är markerad, välj Kopiera'}}},'Kopiera prompten'),m,d,SA()?SA().extra($,m):null]})(),
-     handlingSettings(),$('h2',{},'Bannerns färg'),pick('bar','#D1E888',[['#D1E888','Limegrön'],['#111111','Svart'],['#ffffff','Vit'],['#F4C542','Gul'],['#F08A4B','Orange'],['#8EC5E8','Ljusblå'],['#1F4E79','Mörkblå']]),
+
+  const presetFields={tile:'',radius:'',imageSide:'',checkSide:'',textAlign:'',textSize:'',card:'',bar:'',ok:''};
+  const presets=[
+   ['Original',{},'#D1E888','#ffffff','#17914a',0,false],
+   ['Mjuk',{tile:'filled',radius:'round',card:'#e3ebd8',bar:'#D1E888'},'#D1E888','#e3ebd8','#17914a',10,false],
+   ['Kontrast',{tile:'outline',radius:'soft',card:'#252c29',bar:'#111111',ok:'#17914a',textSize:'large'},'#111111','#252c29','#17914a',5,false],
+   ['Vänsterhänt',{tile:'filled',radius:'soft',checkSide:'left',imageSide:'right',card:'#dce8f6',bar:'#8EC5E8'},'#8EC5E8','#dce8f6','#17914a',5,true]
+  ];
+  const presetGrid=$('div',{class:'preset-grid'},presets.map(([name,values,bar,card,ok,radius,left])=>{
+   const target={...presetFields,...values},selected=Object.keys(target).every(k=>(look[k]||'')===target[k]);
+   const mini=$('span',{class:'preset-mini','aria-hidden':'true',style:'--preset-bar:'+bar+';--preset-card:'+card+';--preset-ok:'+ok+';--preset-radius:'+radius+'px;--preset-ink:'+(lum(card)>.179?'#111':'#fff')},$('i'),$('span',{class:left?'left':''},$('b'),$('em'),$('strong',{},'✓')));
+   return $('button',{class:'preset-choice','aria-label':name,'aria-pressed':String(selected),onclick:()=>set(target)},mini,$('span',{},name));
+  }));
+  app.replaceChildren($('header',{},$('div',{class:'w'},$('div',{class:'top'},appearance?back(()=>showLook(false)):SA()&&!lists.length?null:back(home),$('h1',{},appearance?'Utseende':SA()&&!lists.length?'VisuAList':'Inställningar'),logo()))),msg(),
+   $('main',{class:'w'},$('div',{class:'sec'},appearance?[$('h2',{},'Förinställningar'),presetGrid,$('h2',{},'Rutornas utseende'),preview,designChoice('Design','tile',[['original','Original'],['filled','Fylld'],['outline','Kontur']],'original'),designChoice('Hörn','radius',[['square','Raka'],['soft','Rundade'],['round','Extra runda']],'square'),designChoice('Bildens plats','imageSide',[['left','Vänster'],['right','Höger'],['above','Över']],'left'),designChoice('Checkknappens plats','checkSide',[['left','Vänster'],['right','Höger']],'right'),designChoice('Textens justering','textAlign',[['left','Vänster'],['right','Höger']],'left'),designChoice('Textstorlek','textSize',[['normal','Standard'],['large','Större']],'normal'),$('h2',{},'Rutornas färg'),pick('card','#ffffff',[['#ffffff','Standard'],['#e3ebd8','Mjuk grön'],['#f5e6ca','Sand'],['#dce8f6','Ljusblå'],['#252c29','Mörk']]),$('h2',{},'Bannerns färg'),pick('bar','#D1E888',[['#D1E888','Limegrön'],['#111111','Svart'],['#ffffff','Vit'],['#F4C542','Gul'],['#F08A4B','Orange'],['#8EC5E8','Ljusblå'],['#1F4E79','Mörkblå']]),
      $('h2',{},'Checkknappens färg'),pick('ok','#17914a',[['#17914a','Grön'],['#0a7cff','Blå'],['#7a3ff2','Lila'],['#e0561b','Orange'],['#c2185b','Rosa'],['#111111','Svart']]),
      $('h2',{},'Logga'),$('div',{class:'bt'},$('button',{class:'btn',onclick:()=>file.click()},look.logo?'Byt logga':'Lägg till logga'),look.logo?$('button',{class:'btn',onclick:()=>set({logo:''})},'Ta bort logga'):SA()?null:$('button',{class:'btn',onclick:()=>set({logo:'plockat'})},'')),file,ok,
-     $('button',{class:'btn',onclick:()=>set({bar:'',ok:''})},'Återställ färgerna'))),bar(null))}
+     $('button',{class:'btn',onclick:()=>set({bar:'',ok:'',card:''})},'Återställ färgerna')]:[$('h2',{},'Koppla din agent'),$('ol',{class:'steg'},SA()?SA().steps.map(t=>$('li',{},t)):[$('li',{},'Koppla Google Drive i ChatGPT, med samma Google-konto som arket.'),$('li',{},'Kopiera prompten och klistra in den i ChatGPT under Anpassa, Beteende.'),$('li',{},'Be om en lista. Den dyker upp här.')]),
+     designChoice('Titelstil i AI-listan','titleStyle',[['full','Full'],['medium','Medium'],['clean','Clean']],'full'),$ ('p',{class:'hint'},'Styr titlarna i prompten du kopierar till din AI. Sparade listor ändras inte.'),(()=>{const m=$('p',{class:'ok',role:'status'}),d=$('details',{},$('summary',{class:'se'},'Visa prompten'),$('pre',{class:'pre'},AGENT()));return[$('button',{class:'btn pri',onclick:async()=>{try{await navigator.clipboard.writeText(AGENT());m.textContent='Kopierad'}catch{d.open=true;const r=document.createRange();r.selectNodeContents(d.querySelector('pre'));const s=getSelection();s.removeAllRanges();s.addRange(r);m.textContent='Texten är markerad, välj Kopiera'}}},'Kopiera prompten'),m,d,SA()?SA().extra($,m):null]})(),
+     handlingSettings(),$('button',{class:'btn appearance-entry','aria-label':'Utseende',onclick:()=>showLook(true)},ic(I.gear),'Utseende',ic(I.down))])),bar(null))}
 
 /* ---------- standing bottom bar ---------- */
 const SA=()=>window.claude?.standalone||null,plock=()=>lists?.find(l=>l.live);

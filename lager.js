@@ -37,12 +37,12 @@
   }
   const kom = () => { if (!location.hash) return; let id = null; try { id = taemot(location.hash) } catch (e) { fel = e.message } history.replaceState(null, '', location.pathname); return id };
   kom(); addEventListener('hashchange', () => { if (kom()) location.reload() });
-  const BAS = location.origin + location.pathname.replace(/index\.html$/, '');
+  const BAS = location.origin === 'https://appassets.androidplatform.net' ? 'https://peeenut87.github.io/visualist/' : location.origin + location.pathname.replace(/index\.html$/, '');
   const enc = s => encodeURIComponent(s).replace(/[()!'*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
   function lank(l, its) { const u = [['lista', l.title], ['galler', l.about]]; let g, m; for (const i of its) { if (i.g !== g) { g = i.g; m = undefined; if (g) u.push(['moment', g]) } if (i.m !== m) { m = i.m; if (m) u.push(['mall', m]) } u.push(['vara', i.t], ['antal', i.n], ['pris', i.pr], ['plats', i.ref], ['info', i.info], ['kopare', i.buyer], ['lank', i.url], ['bild', [i.pu, i.em].filter(Boolean).join(' ')]) } return BAS + '#' + u.filter(x => x[1]).map(([k, v]) => k + '=' + enc(v)).join('&') }
 
   let inst = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); inst = e; document.getElementById('installera')?.removeAttribute('hidden') });
-  const prompt = () => `Jag använder appen VisuAList. När jag ber om en lista (inköp, packning, att göra, vad som helst) ska du svara med en länk som öppnar listan i appen, som en klickbar länk med texten "Öppna i VisuAList". Skriv bara länken och högst en rad till.
+  const prompt = (style="full") => `Jag använder appen VisuAList. När jag ber om en lista (inköp, packning, att göra, vad som helst) ska du svara med en länk som öppnar listan i appen, som en klickbar länk med texten "Öppna i VisuAList". Skriv bara länken och högst en rad till.
 
 Bygg länken så här, allt i en enda rad:
 ${BAS}#lista=Titel&moment=Rubrik&mall=Mall&vara=Namn&antal=2%20st&pris=20&info=Kort&bild=%F0%9F%A5%9B
@@ -51,6 +51,7 @@ ${BAS}#lista=Titel&moment=Rubrik&mall=Mall&vara=Namn&antal=2%20st&pris=20&info=K
 - moment: rubrik, till exempel Ica, Amazon eller Städa. Gäller alla varor efter den, tills nästa moment.
 - mall: direkt efter varje moment. En av: Inköpslista, Önskelista, Matlista, Packlista, Att göra, Städlista, Plocklista, Kontrollista, Slänglista, Fotolista, Prislista, Inköpsrunda, Checklista.
 - vara: namnet på saken eller uppgiften. Varje vara börjar en ny ruta.
+- Titelstil: ${style==="clean"?"Clean – få ord, skriv bara tydlig produkttyp (t.ex. Skor); lägg endast till den minsta nödvändiga skillnaden om flera varor annars blir identiska. Flytta fakta till info/antal/plats när de behövs.":style==="medium"?"Medium – märke och tydlig produkttyp (t.ex. Haglöfs skor), lägg bara till nödvändig modell/variant för att skilja varor åt. Resten i info/antal/plats.":"Full – behåll den faktiska fullständiga produkttiteln, utan påhittade detaljer."} Ändra aldrig länkformatet.
 - Efter varan, bara det som finns: antal, pris (siffror), plats, info, lank (https till saken).
 - bild: alltid med. En riktig https-adress till en bildfil följd av %20 och en emoji, annars bara en emoji. Hitta aldrig på en adress.
 
@@ -64,5 +65,5 @@ Koda alla värden som i en webbadress (mellanslag %20, & blir %26, # blir %23, �
   window.claude = { standalone: { status: () => '', refresh: () => {}, onChange: () => {}, settings: () => null, prompt, steps, extra, share: async (l, its) => { const url = lank(l, its); try { if (navigator.share) await navigator.share({ title: l.title, url }); else { await navigator.clipboard.writeText(url) } } catch (e) { if (e.name !== 'AbortError') try { await navigator.clipboard.writeText(url) } catch {} } } },
     use: async n => n === 'db' ? db : n === 'assets' ? { upload: b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok({ id: '', url: r.result }); r.onerror = no; r.readAsDataURL(b) }) } : null };
   navigator.storage?.persist?.().catch(() => {});
-  if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (location.origin !== 'https://appassets.androidplatform.net' && 'serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

@@ -1,0 +1,37 @@
+plugins { id 'com.android.application' }
+android {
+ namespace 'se.plockatavpierre.visualist'
+ compileSdk 36
+ compileSdkExtension 19
+ buildToolsVersion '36.0.0'
+ defaultConfig {
+   applicationId 'se.plockatavpierre.visualist'
+   minSdk 29
+   targetSdk 34
+   versionCode 1
+   versionName '1.0'
+ }
+ signingConfigs { release {
+   if(System.getenv('VISUALIST_KEYSTORE') && System.getenv('VISUALIST_KEY')) {
+     storeFile file(System.getenv('VISUALIST_KEYSTORE'))
+     storePassword System.getenv('VISUALIST_KEY')
+     keyAlias 'visualist'
+     keyPassword System.getenv('VISUALIST_KEY')
+   }
+ } }
+ buildTypes { release { signingConfig signingConfigs.release; minifyEnabled false } }
+ sourceSets { main { assets.srcDir layout.buildDirectory.dir('generated/web-assets') } }
+}
+def webRoot=rootProject.projectDir.parentFile
+tasks.register('bundleWeb', Sync) {
+ from(webRoot) { include 'index.html','app.js','lager.js','sw.js','manifest.webmanifest','ikoner/**' }
+ into layout.buildDirectory.dir('generated/web-assets')
+ doLast {
+   def h = new File(destinationDir,'index.html')
+   def text=h.getText('UTF-8')
+   def marker='<script src="lager.js"></script>'
+   if(!text.contains(marker)) throw new GradleException('App entry point missing')
+   h.setText(text.replace(marker,'<script src="native.js"></script>\n'+marker),'UTF-8')
+ }
+}
+tasks.named('preBuild').configure { dependsOn tasks.named('bundleWeb') }
