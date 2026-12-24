@@ -2,12 +2,6 @@
 
 Installerbar webbapp (PWA) utan byggsteg, server eller beroenden. Ren HTML, CSS och JavaScript. Språk i gränssnittet: svenska.
 
-## Första uppgiften: lägg ut appen
-1. Skapa ett publikt GitHub-arkiv `visualist` hos användaren `Peeenut87` och lägg alla filer i roten på `main`.
-2. Slå på GitHub Pages: Settings → Pages → Deploy from a branch → `main` / root.
-3. Kontrollera att `https://peeenut87.github.io/visualist/` öppnas och kan installeras i Chrome på Android.
-4. Testa en applänk: `https://peeenut87.github.io/visualist/#lista=Test&moment=Ica&mall=Ink%C3%B6pslista&vara=Mj%C3%B6lk&antal=2%20st&bild=%F0%9F%A5%9B`
-
 ## Så hänger det ihop
 - `index.html` innehåller all CSS. `lager.js` laddas först, `app.js` sedan.
 - `lager.js`: sparar i `localStorage` under `visualist:db`, tolkar applänkar (`tolka`), bygger dela-länkar (`lank`) och innehåller prompten som användaren ger sin AI (`prompt`).
